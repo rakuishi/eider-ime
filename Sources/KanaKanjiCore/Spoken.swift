@@ -1,4 +1,4 @@
-/// 声に出した形で打った数字と英字を読み取る。「にせんごひゃく」→「2500」、「えぬえいちけー」→「NHK」
+/// 声に出した形で打った数字と英字を読み取る。「にせんごひゃく」→「2500」、「まるいち」→「①」、「えぬえいちけー」→「NHK」
 enum Spoken {
     typealias Item = (length: Int, text: String)
 
@@ -11,6 +11,8 @@ enum Spoken {
         ("ひゃっ", 100), ("びゃっ", 100), ("ぴゃっ", 100), ("せん", 1_000), ("ぜん", 1_000),
     ])
     private static let tenThousand = Array("まん".unicodeScalars)
+    private static let circle = Array("まる".unicodeScalars)
+    private static let circled = Array("①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺㊻㊼㊽㊾㊿")
     private static let letters = table([
         ("えー", "A"), ("びー", "B"), ("しー", "C"), ("でぃー", "D"), ("いー", "E"), ("えふ", "F"), ("じー", "G"), ("えいち", "H"), ("えっち", "H"),
         ("あい", "I"), ("じぇー", "J"), ("じぇい", "J"), ("けー", "K"), ("けい", "K"), ("える", "L"), ("えむ", "M"), ("えぬ", "N"), ("おー", "O"),
@@ -46,6 +48,18 @@ enum Spoken {
         }
         read(from: start, upper: 0, lower: 0, below: 10_000)
         return found.map { (length: $0.key, text: format($0.value)) }
+    }
+
+    /// start から始まる丸数字（①〜㊿）。「まるいち」のほか「まる1」も読み取る
+    static func circledNumbers(in text: [Unicode.Scalar], from start: Int) -> [Item] {
+        guard text[start...].starts(with: circle) else { return [] }
+        let first = start + circle.count
+        let typed = String(String.UnicodeScalarView(text[first...].prefix { ("0"..."9").contains($0) }))
+        let items = typed.isEmpty ? numbers(in: text, from: first) : [(length: typed.count, text: typed)]
+        return items.compactMap { item in
+            guard let number = Int(item.text), (1...circled.count).contains(number) else { return nil }
+            return (length: circle.count + item.length, text: String(circled[number - 1]))
+        }
     }
 
     /// 「3万2000」のように、万は漢字で書く

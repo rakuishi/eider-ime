@@ -69,6 +69,8 @@ public struct Converter: Sendable {
     private static let costWeight = 0.2
     /// 声に出した形で打った数字と英字のコスト
     private static let spokenNumberCost: Int32 = 4_000, spokenLettersCost: Int32 = 6_000
+    /// 「まるいち」→「①」のコスト。単独なら 1 番目に、「丸ごと」「丸にする」では普通の言葉が前に出る大きさにする
+    private static let circledNumberCost: Int32 = 4_000
 
     /// 表記の異なる候補を最大 limit 個返す。文全体の自然さを見たコストの小さい順で、1 番目は言葉の相性も見て選ぶ。
     /// context は読みの前にある文。「近所の医者に」の後なら「見てもらった」より「診てもらった」を選べるようになる
@@ -163,6 +165,7 @@ public struct Converter: Sendable {
                 }
             }
             for item in Spoken.numbers(in: scalars, from: start) { add(spoken: item.text, length: item.length, pos: POS.number, cost: Self.spokenNumberCost) }
+            for item in Spoken.circledNumbers(in: scalars, from: start) { add(spoken: item.text, length: item.length, pos: POS.symbol, cost: Self.circledNumberCost) }
             for item in Spoken.letters(in: scalars, from: start) { add(spoken: item.text, length: item.length, pos: POS.properNoun, cost: Self.spokenLettersCost) }
             add(length: 1, entry: -1, lid: POS.unknown, rid: POS.unknown, cost: Self.unknownCost)
         }

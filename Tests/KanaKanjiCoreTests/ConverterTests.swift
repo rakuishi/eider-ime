@@ -143,3 +143,8 @@ func 数の読みを読み取る(reading: String, expected: [String]) {
     #expect(throws: SentenceModel.LoadError.self) { try SentenceModel(contentsOf: notDictionary) }
     #expect(throws: SystemDictionary.LoadError.self) { try SystemDictionary(contentsOf: notDictionary.appendingPathExtension("none")) }
 }
+
+@Test(arguments: [("まるいち", ["①"]), ("まるごじゅう", ["⑤", "㊿"]), ("まる50", ["㊿"]), ("まる51", []), ("まるごじゅういち", ["⑤", "㊿"]), ("まる0", []), ("まるく", ["⑨"]), ("いち", [])])
+func 丸数字を読み取る(reading: String, expected: [String]) {
+    #expect(Spoken.circledNumbers(in: Array(reading.unicodeScalars), from: 0).sorted { $0.length < $1.length }.map(\.text) == expected)
+}

@@ -44,8 +44,18 @@ public struct InputSession: Sendable {
         "「": ["「", "『", "（", "【", "["], "」": ["」", "』", "）", "】", "]"],
         "（": ["（", "「", "『", "【", "[", "("], "）": ["）", "」", "』", "】", "]", ")"],
         "「」": ["「」", "『』", "（）", "【】", "[]"], "（）": ["（）", "「」", "『』", "【】", "[]", "()"],
-        "、": ["、", ","], "。": ["。", "."], "！": ["！", "!"], "？": ["？", "?"],
+        "、": ["、", ","], "。": ["。", "."], "！": ["！", "!"], "？": ["？", "?"], "：": ["：", ":"], "〜": ["〜", "~"], "／": ["／", "/"],
     ]
+
+    /// 読みで出す記号。その読みだけを変換したときに、1 ページ目の最後に並べる
+    private static let marks: [String: [String]] = [
+        "まる": ["○", "●", "◎"], "さんかく": ["△", "▲", "▽", "▼"], "しかく": ["□", "■"], "ほし": ["☆", "★"],
+        "やじるし": ["→", "←", "↑", "↓"],
+        "ゆうびん": ["〒"], "ばつ": ["×"], "かける": ["×"], "わる": ["÷"],
+        "こめじるし": ["※"], "ぷらすまいなす": ["±"], "のっといこーる": ["≠"],
+    ]
+    /// 漢字で書くことがほとんど無く、記号を 1 番目に出す読み
+    private static let marksFirst: Set = ["こめじるし", "ぷらすまいなす", "のっといこーる"]
 
     private let converter: Converter?
     private var composition = Composition()
@@ -218,7 +228,12 @@ public struct InputSession: Sendable {
         for (index, candidate) in candidates.enumerated() where index == 0 || (candidate.cost <= worstCost && !kana.contains(candidate.text)) {
             if seen.insert(candidate.text).inserted { result.append(Choice(text: candidate.text, phrases: candidate.phrases)) }
         }
-        return result.isEmpty ? [best(for: reading, after: context)] : Array(result.prefix(Self.candidateLimit))
+        if result.isEmpty { result = [best(for: reading, after: context)] }
+        if let marks = Self.marks[reading] {
+            let index = first == nil && Self.marksFirst.contains(reading) ? 0 : min(result.count, Self.pageSize - marks.count)
+            result.insert(contentsOf: marks.map { Choice(text: $0, phrases: [.init(reading: reading, surface: $0)]) }, at: index)
+        }
+        return Array(result.prefix(Self.candidateLimit))
     }
 
     /// 変換の対象をカタカナにする。もう一度でひらがなになる

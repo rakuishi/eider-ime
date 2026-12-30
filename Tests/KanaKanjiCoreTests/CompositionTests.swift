@@ -29,7 +29,7 @@ func ローマ字がかなになる(keys: String, expected: String) {
 }
 
 @Test(arguments: [
-    ("sou,desu.", "そう、です。"), ("[hai]", "「はい」"), ("e!?", "え！？"),
+    ("sou,desu.", "そう、です。"), ("[hai]", "「はい」"), ("e!?", "え！？"), ("a:", "あ："), ("1~2", "1〜2"), ("A~", "A~"), ("a/", "あ／"), ("2026/12/30", "2026/12/30"), ("TCP/IP", "TCP/IP"), ("10:30", "10:30"), ("A:", "A:"),
     ("3gatsu", "3がつ"), ("a1b", "あ1b"), ("a(1/2)", "あ（1/2）"), ("F(x)", "F(x)"),
     ("3.14", "3.14"), ("1,000en", "1,000えん"), ("2026-12", "2026-12"), ("3.", "3。"),
     ("zh", "←"), ("zj", "↓"), ("zk", "↑"), ("zl", "→"),
@@ -76,7 +76,7 @@ func 英数字は半角で日本語の記号だけ全角(keys: String, expected:
 }
 
 @Test func 入力を始められる文字() {
-    #expect("-,.!?[]()".allSatisfy { Composition.canStart(with: $0) })
+    #expect("-,.!?:~/[]()".allSatisfy { Composition.canStart(with: $0) })
     #expect(Composition.canStart(with: "a") && Composition.canStart(with: "3") && Composition.canStart(with: "-"))
     #expect(!Composition.canStart(with: "@") && !Composition.canStart(with: " "))
 }
