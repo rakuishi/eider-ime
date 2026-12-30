@@ -1,0 +1,145 @@
+import Foundation
+import Testing
+@testable import KanaKanjiCore
+
+/// `make dictionary` で作った辞書
+let dictionaryURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("../../build/eider.dic").standardizedFileURL
+
+/// `make model` で取得したモデル
+let modelURL = dictionaryURL.deletingLastPathComponent().appendingPathComponent("sentence.model")
+
+/// 辞書かモデルが無ければ、変換のテストは飛ばす
+let canConvert = [dictionaryURL, modelURL].allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
+
+func makeConverter() throws -> Converter {
+    Converter(dictionary: try SystemDictionary(contentsOf: dictionaryURL), model: try SentenceModel(contentsOf: modelURL))
+}
+
+@Suite(.enabled(if: canConvert, "辞書かモデルがありません。make dictionary model で用意できます"))
+struct ConverterTests {
+    let converter: Converter
+
+    init() throws { converter = try makeConverter() }
+
+    /// 誤変換を見つけたら、ここに読みと正しい変換を足す
+    @Test(arguments: [
+        ("きょうはいいてんきですね", "今日はいい天気ですね"),
+        ("あしたのかいぎのしりょうをおくります", "明日の会議の資料を送ります"),
+        ("がっこうにいく", "学校に行く"),
+        ("このきのうはらいしゅうのりりーすにふくめるよていです。", "この機能は来週のリリースに含める予定です。"),
+        ("よろしくおねがいします", "よろしくお願いします"),
+    ])
+    func 文を一括で変換できる(reading: String, expected: String) {
+        #expect(converter.convert(reading).first?.text == expected)
+    }
+
+    @Test(arguments: [
+        ("しゃしんをとった", "写真を撮った"), ("きょかをとった", "許可を取った"), ("くすりがきく", "薬が効く"),
+        ("ふくをきる", "服を着る"), ("ぜいきんをおさめる", "税金を納める"),
+        ("いえにかえる", "家に帰る"),
+        // 名詞の一部だけの一致はしない
+        ("ぜんたいをはなす", "全体を話す"),
+        ("きょうはやまにのぼってしゃしんをとった", "今日は山に登って写真を撮った"),
+    ])
+    func 言葉の相性で漢字を選び分ける(reading: String, expected: String) {
+        #expect(converter.convert(reading).first?.text == expected)
+    }
+
+    @Test(arguments: [
+        ("へんかんのせいど", "変換の精度"), ("くにのせいど", "国の制度"), ("せいどがひくい", "精度が低い"),
+        ("きょうはたなかさんにあう", "今日は田中さんに会う"), ("いろがあう", "色が合う"),
+        ("おんがくをきいています", "音楽を聴いています"), ("かじをとる", "舵を取る"), ("かぜをひいた", "風邪を引いた"),
+        ("このおちゃはあつい", "このお茶は熱い"), ("ことしのなつはあつい", "今年の夏は暑い"),
+        ("せんぽうのごいこうをかくにんしてからすすめます。", "先方のご意向を確認してから進めます。"),
+        ("せんだいしからやまがたけんへぬけるみち。", "仙台市から山形県へ抜ける道。"), ("しこうのいっぱいだとひょうばんのみせだ", "至高の一杯だと評判の店だ"),
+    ])
+    func 文全体を見て漢字を選び分ける(reading: String, expected: String) {
+        #expect(converter.convert(reading).first?.text == expected)
+    }
+
+    @Test(arguments: [
+        ("みてもらった。", "近所の医者に", "診てもらった。"), ("かんせんした。", "スタジアムへ行って、プロ野球を", "観戦した。"),
+        ("こうえんにいった。", "天気がよかったので、子供と散歩がてら", "公園に行った。"),
+    ])
+    func 前の文を見て漢字を選び分ける(reading: String, context: String, expected: String) {
+        #expect(converter.convert(reading, after: context).first?.text == expected)
+        #expect(converter.convert(reading).first?.text != expected)
+    }
+
+    @Test func 前の文や読みが長くても変換できる() {
+        let long = String(repeating: "今日は天気が良い。", count: 50)
+        #expect(converter.convert("みてもらった。", after: long + "近所の医者に").first?.text == "診てもらった。")
+        let reading = String(repeating: "きょうはいいてんきですね。", count: 14)
+        #expect(converter.convert(reading, after: long).first?.words.map(\.reading).joined() == reading)
+    }
+
+    @Test(arguments: [
+        ("8がつ31にち", "8月31日"), ("3.14はえんしゅうりつです", "3.14は円周率です"),
+        ("GitHubにぷっしゅした", "GitHubにプッシュした"), ("iPhone17をかう", "iPhone17を買う"),
+    ])
+    func 英数字は半角のまま残る(reading: String, expected: String) {
+        #expect(converter.convert(reading).first?.text == expected)
+    }
+
+    @Test(arguments: [
+        ("にせんごねんくがつにじゅうろくにち", "2005年9月26日"), ("さんびゃくごじゅうめーとる", "350メートル"), ("さんまんにせんえん", "3万2000円"),
+        ("えぬえいちけーをみる", "NHKを見る"), ("てぃーしゃつをきる", "Tシャツを着る"),
+        // 数字や英字を含まない言葉はそのまま
+        ("いっしょにいく", "一緒に行く"), ("ふたりではなす", "二人で話す"), ("しちごさん", "七五三"), ("だいさんしゃ", "第三者"), ("いちばんすき", "一番好き"),
+    ])
+    func 声に出した形の数字と英字は半角にする(reading: String, expected: String) {
+        #expect(converter.convert(reading).first?.text == expected)
+    }
+
+    @Test func スペースは半角のまま残る() {
+        #expect(converter.convert("がっこう きょうと").first?.text == "学校 京都")
+    }
+
+    @Test func 二番目以降の候補はコスト順で重複しない() {
+        let candidates = converter.convert("きょうはやまにのぼってしゃしんをとった", limit: 9)
+        #expect(candidates.count == 9)
+        #expect(Set(candidates.map(\.text)).count == 9)
+        #expect(candidates.dropFirst().map(\.cost) == candidates.dropFirst().map(\.cost).sorted())
+        #expect(candidates.contains { $0.text == "今日は山に登って写真を撮った" })
+    }
+
+    @Test(arguments: ["きょうはいいてんきですね", "3がつ、「はな」がさく！", "ぁゎっっっんー", "→kたの@@ 1.2.3"])
+    func 一番目の候補は求め方によらず同じで読みを取りこぼさない(reading: String) {
+        let best = converter.convert(reading).first
+        #expect(best?.cost == converter.convert(reading, limit: 5).first?.cost)
+        #expect(best?.words.map(\.reading).joined() == reading)
+    }
+
+    @Test func 空の読みや長い読みでも落ちない() {
+        #expect(converter.convert("").isEmpty)
+        #expect(converter.convert("あ", limit: 0).isEmpty)
+        let long = String(repeating: "きょうはいいてんきですね", count: 50)
+        #expect(converter.convert(long, limit: 3).count == 3)
+    }
+}
+
+@Test(.enabled(if: canConvert)) func 途中で切れたモデルは開かない() throws {
+    let model = try Data(contentsOf: modelURL)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: url) }
+    for count in [0, 4, 40, 60_000, model.count / 2, model.count - 100] {
+        try model.prefix(count).write(to: url)
+        #expect(throws: SentenceModel.LoadError.self) { try SentenceModel(contentsOf: url) }
+    }
+}
+
+@Test(arguments: [
+    ("にせんご", ["2", "2000", "2005"]), ("ひゃくにじゅう", ["100", "102", "120"]), ("さんまんにせん", ["3", "3万", "3万2", "3万2000"]),
+    ("せんきゅうひゃく", ["1000", "1009", "1900"]), ("ごにじゅう", ["5"]), ("まん", []), ("かき", []),
+])
+func 数の読みを読み取る(reading: String, expected: [String]) {
+    #expect(Spoken.numbers(in: Array(reading.unicodeScalars), from: 0).sorted { $0.length < $1.length }.map(\.text) == expected)
+}
+
+@Test func 辞書でないファイルは開かない() {
+    let notDictionary = URL(fileURLWithPath: #filePath)
+    #expect(throws: SystemDictionary.LoadError.self) { try SystemDictionary(contentsOf: notDictionary) }
+    #expect(throws: SentenceModel.LoadError.self) { try SentenceModel(contentsOf: notDictionary) }
+    #expect(throws: SystemDictionary.LoadError.self) { try SystemDictionary(contentsOf: notDictionary.appendingPathExtension("none")) }
+}

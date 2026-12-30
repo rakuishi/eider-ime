@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 通信の権限を付けないので、入力内容を外部に送れない -->
+	<key>com.apple.security.app-sandbox</key><true/>
+	<!-- 入力を受け取るために macOS と接続する名前 -->
+	<key>com.apple.security.temporary-exception.mach-register.global-name</key>
+	<array><string>__BUNDLE_ID___Connection</string></array>
+</dict>
+</plist>

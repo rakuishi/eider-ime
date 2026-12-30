@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>ja</string>
+	<key>CFBundleExecutable</key><string>EiderIME</string>
+	<key>CFBundleIdentifier</key><string>__BUNDLE_ID__</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>EiderIME</string>
+	<key>CFBundleDisplayName</key><string>EiderIME</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>0.1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>26.0</string>
+	<key>LSBackgroundOnly</key><false/>
+	<key>LSUIElement</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>InputMethodConnectionName</key><string>__BUNDLE_ID___Connection</string>
+	<key>InputMethodServerControllerClass</key><string>InputController</string>
+	<key>TISInputSourceID</key><string>__BUNDLE_ID__</string>
+	<key>TISIntendedLanguage</key><string>ja</string>
+	<key>tsInputMethodCharacterRepertoireKey</key>
+	<array><string>Hira</string><string>Kana</string><string>Hani</string></array>
+	<key>tsInputMethodIconFileKey</key><string>EiderIcon.pdf</string>
+	<!-- メニューの角丸の「あ」は、画像ではなくこの指定から macOS が描く -->
+	<key>TISIconLabels</key>
+	<dict><key>Primary</key><string>あ</string></dict>
+	<key>ComponentInputModeDict</key>
+	<dict>
+		<key>tsInputModeListKey</key>
+		<dict>
+			<key>com.apple.inputmethod.Japanese</key>
+			<dict>
+				<key>TISInputSourceID</key><string>__BUNDLE_ID__.Japanese</string>
+				<key>TISIntendedLanguage</key><string>ja</string>
+				<key>TISIconLabels</key>
+				<dict><key>Primary</key><string>あ</string></dict>
+				<key>tsInputModeCharacterRepertoireKey</key>
+				<array><string>Hira</string><string>Kana</string><string>Hani</string></array>
+				<key>tsInputModeDefaultStateKey</key><true/>
+				<key>tsInputModeIsVisibleKey</key><true/>
+				<key>tsInputModeMenuIconFileKey</key><string>EiderIcon.pdf</string>
+				<key>tsInputModeAlternateMenuIconFileKey</key><string>EiderIcon.pdf</string>
+				<key>tsInputModePaletteIconFileKey</key><string>EiderIcon.pdf</string>
+				<key>tsInputModePrimaryInScriptKey</key><true/>
+				<key>tsInputModeScriptKey</key><string>smJapanese</string>
+			</dict>
+		</dict>
+		<key>tsVisibleInputModeOrderedArrayKey</key>
+		<array><string>com.apple.inputmethod.Japanese</string></array>
+	</dict>
+</dict>
+</plist>
