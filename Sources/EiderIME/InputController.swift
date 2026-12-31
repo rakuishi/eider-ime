@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import InputMethodKit
 import KanaKanjiCore
 
@@ -66,8 +67,9 @@ final class InputController: IMKInputController {
     }
 
     /// 未確定の文字列の前にある、同じ段落の文。漢字を選ぶためだけに使い、保存も送信もしない。
-    /// 文字を読ませないアプリでは空になる
+    /// 文字を読ませないアプリでは空になる。パスワードの入力中（macOS の「安全な入力」がオンの間）は読まない
     private func precedingText(_ client: IMKTextInput) -> String {
+        guard !IsSecureEventInputEnabled() else { return "" }
         let marked = client.markedRange()
         let end = marked.location != NSNotFound && marked.length > 0 ? marked.location : client.selectedRange().location
         guard end != NSNotFound, end > 0 else { return "" }
