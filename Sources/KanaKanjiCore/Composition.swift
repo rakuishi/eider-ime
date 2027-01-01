@@ -102,7 +102,7 @@ public struct Composition: Sendable, Equatable {
 
     /// "3。1" や "10：30" のように数字に挟まれた記号は、小数点、桁区切り、時刻、日付とみなして半角に戻す
     private mutating func restoreNumberSeparator() {
-        let halfWidth: [Character: Character] = ["。": ".", "、": ",", "ー": "-", "：": ":", "／": "/"]
+        let halfWidth: [Character: Character] = ["。": ".", "、": ",", "ー": "-", "：": ":", "・": "/"]
         guard let last = before.last, let separator = halfWidth[last],
               let previous = before.dropLast().last, previous.isASCII, previous.isNumber else { return }
         before.removeLast()
