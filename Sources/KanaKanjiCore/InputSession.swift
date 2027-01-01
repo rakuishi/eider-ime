@@ -38,6 +38,8 @@ public struct InputSession: Sendable {
     static let candidateLimit = pageSize * 4
     /// 1 番目の候補よりコストがこれを超えて大きい候補は出さない（「きかい」→「木会」など、不自然なものが増える境目）
     private static let costMargin = 5_000
+    /// 「から」「のち」などはかなが自然すぎて「空」「後」が costMargin に収まらないので、一番良い漢字の候補からこの差までは出す
+    private static let kanjiCostMargin = 2_500
 
     /// 記号の候補。先頭は打ったままの記号
     private static let symbols: [String: [String]] = [
@@ -223,8 +225,10 @@ public struct InputSession: Sendable {
         var result = first.map { [$0] } ?? []
         var seen = Set(result.map(\.text))
         let candidates = converter?.convert(reading, after: context, limit: Self.candidateLimit) ?? []
-        let worstCost = (candidates.map(\.cost).min() ?? 0) + Self.costMargin
         let kana = [reading, KanaCode.katakana(reading)]
+        let bestCost = candidates.map(\.cost).min() ?? 0
+        let bestKanjiCost = candidates.filter { !kana.contains($0.text) }.map(\.cost).min() ?? bestCost
+        let worstCost = max(bestCost + Self.costMargin, bestKanjiCost + Self.kanjiCostMargin)
         for (index, candidate) in candidates.enumerated() where index == 0 || (candidate.cost <= worstCost && !kana.contains(candidate.text)) {
             if seen.insert(candidate.text).inserted { result.append(Choice(text: candidate.text, phrases: candidate.phrases)) }
         }

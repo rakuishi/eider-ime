@@ -158,6 +158,14 @@ struct InputSessionTests {
         #expect(press(keys, &session) == expected)
     }
 
+    @Test(arguments: [("kara", "", "空"), ("noti", "予約の", "後"), ("noti", "予約した", "後"), ("made", "", "迄")])
+    mutating func かなが1番目でも漢字の候補を出す(keys: String, context: String, expected: String) {
+        _ = press(keys, &session)
+        _ = session.handle(.space, context: { context })
+        _ = press("␣", &session)
+        #expect(session.candidatePage?.items.contains(expected) == true)
+    }
+
     @Test mutating func 不自然な候補は出さない() {
         _ = press("jidou␣␣", &session)
         #expect(session.candidatePage?.items == ["自動", "児童"])
