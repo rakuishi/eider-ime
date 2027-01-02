@@ -22,6 +22,8 @@ public struct Converter: Sendable {
         static let boundary: UInt16 = 0
         static let unknown: UInt16 = 1841 // 名詞,サ変接続
         static let properNoun: UInt16 = 1920 // 名詞,固有名詞,一般
+        static let time: UInt16 = 1909 // 名詞,副詞可能
+        static let hour: UInt16 = 2015 // 名詞,接尾,助数詞,時
         static let number: UInt16 = 2044 // 名詞,数,アラビア数字
         static let symbol: UInt16 = 2644 // 記号,一般
         static let period: UInt16 = 2652
@@ -68,7 +70,7 @@ public struct Converter: Sendable {
     /// モデルの点に足す、辞書のコストの重み。めったに使わない単語が出るのを抑える
     private static let costWeight = 0.2
     /// 声に出した形で打った数字と英字のコスト
-    private static let spokenNumberCost: Int32 = 4_000, spokenLettersCost: Int32 = 6_000
+    private static let spokenNumberCost: Int32 = 4_000, spokenTimeCost: Int32 = 5_500, spokenLettersCost: Int32 = 6_000
     /// 「10点にする」の「てんに」のように、助詞の「に」かもしれない小数に足すコスト
     private static let ambiguousDecimalCost: Int32 = 1_500
     /// 「まるいち」→「①」のコスト。単独なら 1 番目に、「丸ごと」「丸にする」では普通の言葉が前に出る大きさにする
@@ -150,10 +152,11 @@ public struct Converter: Sendable {
             func add(length: Int, entry: Int, lid: UInt16, rid: UInt16, cost: Int32) {
                 nodes.append(Node(start: Int32(start), end: Int32(start + length), entry: Int32(entry), lid: lid, rid: rid, wordCost: cost))
             }
-            func add(spoken text: String, length: Int, pos: UInt16, cost: Int32) {
+            func add(spoken text: String, length: Int, lid: UInt16, rid: UInt16, cost: Int32) {
                 spoken.append(text)
-                add(length: length, entry: -1 - spoken.count, lid: pos, rid: pos, cost: cost)
+                add(length: length, entry: -1 - spoken.count, lid: lid, rid: rid, cost: cost)
             }
+            func add(spoken text: String, length: Int, pos: UInt16, cost: Int32) { add(spoken: text, length: length, lid: pos, rid: pos, cost: cost) }
 
             if codes[start] == KanaCode.none {
                 let (length, pos) = literal(scalars, from: start)
@@ -171,6 +174,7 @@ public struct Converter: Sendable {
                 let isAmbiguous = scalars[start + item.length - 1] == "に"
                 add(spoken: item.text, length: item.length, pos: POS.number, cost: Self.spokenNumberCost + (isAmbiguous ? Self.ambiguousDecimalCost : 0))
             }
+            for item in Spoken.times(in: scalars, from: start) { add(spoken: item.text, length: item.length, lid: POS.time, rid: POS.hour, cost: Self.spokenTimeCost) }
             for item in Spoken.circledNumbers(in: scalars, from: start) { add(spoken: item.text, length: item.length, pos: POS.symbol, cost: Self.circledNumberCost) }
             for item in Spoken.letters(in: scalars, from: start) { add(spoken: item.text, length: item.length, pos: POS.properNoun, cost: Self.spokenLettersCost) }
             add(length: 1, entry: -1, lid: POS.unknown, rid: POS.unknown, cost: Self.unknownCost)

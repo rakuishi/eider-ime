@@ -1,4 +1,4 @@
-/// 声に出した形で打った数字と英字を読み取る。「にせんごひゃく」→「2500」、「ごてんに」→「5.2」、「まるいち」→「①」、「えぬえいちけー」→「NHK」
+/// 声に出した形で打った数字と英字を読み取る。「にせんごひゃく」→「2500」、「ごてんに」→「5.2」、「ごぜんさんじ」→「午前3時」、「まるいち」→「①」、「えぬえいちけー」→「NHK」
 enum Spoken {
     typealias Item = (length: Int, text: String)
 
@@ -14,6 +14,10 @@ enum Spoken {
     private static let decimalDigits = digits.filter { !["し", "よ", "く"].contains(String(String.UnicodeScalarView($0.reading))) }
     private static let zeros = table([("れい", 0), ("ぜろ", 0)])
     private static let point = Array("てん".unicodeScalars)
+    private static let halfDays = table([("ごぜん", "午前"), ("ごご", "午後")])
+    /// 「しじ（指示）」と紛らわしいので、4 時は「よじ」だけにする
+    private static let hourDigits = digits.filter { String(String.UnicodeScalarView($0.reading)) != "し" }
+    private static let hours = table([("じ", "時"), ("じはん", "時半")])
     private static let tenThousand = Array("まん".unicodeScalars)
     private static let circle = Array("まる".unicodeScalars)
     private static let circled = Array("①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺㊻㊼㊽㊾㊿")
@@ -78,6 +82,19 @@ enum Spoken {
             }
         }
         return found
+    }
+
+    /// start から始まる、午前か午後の付いた時刻。「御前参事」のような、辞書では出やすい組み合わせに負けないよう、ひとまとまりで読み取る
+    static func times(in text: [Unicode.Scalar], from start: Int) -> [Item] {
+        guard let half = halfDays.first(where: { text[start...].starts(with: $0.reading) }) else { return [] }
+        let first = start + half.reading.count
+        let zero = zeros.filter { text[first...].starts(with: $0.reading) }.map { (length: $0.reading.count, text: "0") }
+        return (numbers(in: text, from: first, digits: hourDigits) + zero).flatMap { item -> [Item] in
+            guard let number = Int(item.text), number <= 12 else { return [] }
+            return hours.filter { text[(first + item.length)...].starts(with: $0.reading) }.map {
+                (length: half.reading.count + item.length + $0.reading.count, text: "\(half.value)\(number)\($0.value)")
+            }
+        }
     }
 
     /// start から始まる丸数字（①〜㊿）。「まるいち」のほか「まる1」も読み取る
