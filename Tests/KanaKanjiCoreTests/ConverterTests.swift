@@ -92,6 +92,17 @@ struct ConverterTests {
         #expect(converter.convert(reading).first?.text == expected)
     }
 
+    @Test(arguments: [
+        ("ごぜんくじにあつまる", "午前9時に集まる"), ("ごぜんじゅうじ", "午前10時"), ("たいおんはさんじゅうろくてんごどです", "体温は36.5度です"),
+        ("えんしゅうりつはさんてんいちよんです", "円周率は3.14です"), ("きんりはれいてんにごぱーせんとです", "金利は0.25パーセントです"),
+        // 小数と紛らわしい言葉はそのまま
+        ("ごてんにいく", "御殿に行く"), ("してんにいく", "支店に行く"), ("はってんごのせかい", "発展後の世界"), ("いってんにしゅうちゅうする", "一点に集中する"),
+        ("じゅってんにする", "10点にする"), ("さんてんにまとめる", "3点にまとめる"), ("にてんさんてんする", "二転三転する"),
+    ])
+    func 時刻や小数を読み取る(reading: String, expected: String) {
+        #expect(converter.convert(reading).first?.text == expected)
+    }
+
     @Test func スペースは半角のまま残る() {
         #expect(converter.convert("がっこう きょうと").first?.text == "学校 京都")
     }
@@ -132,9 +143,18 @@ struct ConverterTests {
 @Test(arguments: [
     ("にせんご", ["2", "2000", "2005"]), ("ひゃくにじゅう", ["100", "102", "120"]), ("さんまんにせん", ["3", "3万", "3万2", "3万2000"]),
     ("せんきゅうひゃく", ["1000", "1009", "1900"]), ("ごにじゅう", ["5"]), ("まん", []), ("かき", []),
+    ("さんぜん", ["3", "3000"]), ("ごぜんく", ["5"]), ("ぜんいん", []), ("ろっぴゃく", ["6", "600"]), ("ごびゃく", ["5"]),
 ])
 func 数の読みを読み取る(reading: String, expected: [String]) {
     #expect(Spoken.numbers(in: Array(reading.unicodeScalars), from: 0).sorted { $0.length < $1.length }.map(\.text) == expected)
+}
+
+@Test(arguments: [
+    ("さんてんいちよん", ["3.1", "3.14"]), ("れいてんぜろご", ["0.0", "0.05"]), ("じゅうにてんご", ["12.5"]), ("さんまんてんご", []),
+    ("してんご", []), ("くてんご", []), ("ごてん", []), ("ごてんを", []), ("てんご", []),
+])
+func 小数を読み取る(reading: String, expected: [String]) {
+    #expect(Spoken.decimals(in: Array(reading.unicodeScalars), from: 0).sorted { $0.length < $1.length }.map(\.text) == expected)
 }
 
 @Test func 辞書でないファイルは開かない() {

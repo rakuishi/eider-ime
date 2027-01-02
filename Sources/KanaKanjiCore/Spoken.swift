@@ -1,4 +1,4 @@
-/// 声に出した形で打った数字と英字を読み取る。「にせんごひゃく」→「2500」、「まるいち」→「①」、「えぬえいちけー」→「NHK」
+/// 声に出した形で打った数字と英字を読み取る。「にせんごひゃく」→「2500」、「ごてんに」→「5.2」、「まるいち」→「①」、「えぬえいちけー」→「NHK」
 enum Spoken {
     typealias Item = (length: Int, text: String)
 
@@ -10,6 +10,10 @@ enum Spoken {
         ("じゅう", 10), ("じゅっ", 10), ("じっ", 10), ("ひゃく", 100), ("びゃく", 100), ("ぴゃく", 100),
         ("ひゃっ", 100), ("びゃっ", 100), ("ぴゃっ", 100), ("せん", 1_000), ("ぜん", 1_000),
     ])
+    /// 小数点の前後で使う読み。「してん（支店）」「くてん（句点）」と紛らわしい短い読みは、小数では普通使わないので除く
+    private static let decimalDigits = digits.filter { !["し", "よ", "く"].contains(String(String.UnicodeScalarView($0.reading))) }
+    private static let zeros = table([("れい", 0), ("ぜろ", 0)])
+    private static let point = Array("てん".unicodeScalars)
     private static let tenThousand = Array("まん".unicodeScalars)
     private static let circle = Array("まる".unicodeScalars)
     private static let circled = Array("①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺㊻㊼㊽㊾㊿")
@@ -25,7 +29,9 @@ enum Spoken {
     }
 
     /// start から始まる 1 億未満の数。「にせんご」なら 2、2000、2005 のように、区切れる長さごとに返す
-    static func numbers(in text: [Unicode.Scalar], from start: Int) -> [Item] {
+    static func numbers(in text: [Unicode.Scalar], from start: Int) -> [Item] { numbers(in: text, from: start, digits: digits) }
+
+    private static func numbers(in text: [Unicode.Scalar], from start: Int, digits: [(reading: [Unicode.Scalar], value: Int)]) -> [Item] {
         var found: [Int: Int] = [:]
         /// upper は万の位から上、lower はその下で読み終えた数。位は unit より小さいものだけが続く
         func read(from index: Int, upper: Int, lower: Int, below unit: Int) {
@@ -33,7 +39,7 @@ enum Spoken {
             if upper == 0, lower > 0, text[index...].starts(with: tenThousand) {
                 read(from: index + tenThousand.count, upper: lower * 10_000, lower: 0, below: 10_000)
             }
-            for next in units where next.value < unit && text[index...].starts(with: next.reading) {
+            for next in units where next.value < unit && follows(next.reading, nil) && text[index...].starts(with: next.reading) {
                 read(from: index + next.reading.count, upper: upper, lower: lower + next.value, below: next.value)
             }
             guard unit > 1 else { return }
@@ -41,13 +47,37 @@ enum Spoken {
                 let end = index + digit.reading.count
                 read(from: end, upper: upper, lower: lower + digit.value, below: 1)
                 // 「いっせん」とは言うが「いちじゅう」とは言わない
-                for next in units where next.value < unit && (digit.value > 1 || next.value == 1_000) && text[end...].starts(with: next.reading) {
+                for next in units where next.value < unit && (digit.value > 1 || next.value == 1_000) && follows(next.reading, digit) && text[end...].starts(with: next.reading) {
                     read(from: end + next.reading.count, upper: upper, lower: lower + digit.value * next.value, below: next.value)
                 }
             }
         }
         read(from: start, upper: 0, lower: 0, below: 10_000)
         return found.map { (length: $0.key, text: format($0.value)) }
+    }
+
+    /// 位の読みが、直前の数字（無ければ nil）に続く形か。「ぜん」「びゃく」は 3 だけ、「ぴゃく」は 6 と 8 だけに続く。「ごぜん（午前）」は 5000 ではない
+    private static func follows(_ unit: [Unicode.Scalar], _ digit: (reading: [Unicode.Scalar], value: Int)?) -> Bool {
+        switch unit[0] {
+        case "ぜ", "び": digit?.value == 3
+        case "ぴ": digit?.value == 6 || digit?.value == 8
+        default: true
+        }
+    }
+
+    /// start から始まる小数。「さんてんいちよん」なら 3.1、3.14 のように、区切れる長さごとに返す
+    static func decimals(in text: [Unicode.Scalar], from start: Int) -> [Item] {
+        let zero = zeros.filter { text[start...].starts(with: $0.reading) }.map { (length: $0.reading.count, text: "0") }
+        var found: [Item] = []
+        for whole in numbers(in: text, from: start, digits: decimalDigits) + zero where !whole.text.hasSuffix("万") && text[(start + whole.length)...].starts(with: point) {
+            var end = start + whole.length + point.count, result = whole.text + "."
+            while let digit = (decimalDigits + zeros).first(where: { text[end...].starts(with: $0.reading) }) {
+                end += digit.reading.count
+                result += "\(digit.value)"
+                found.append((length: end - start, text: result))
+            }
+        }
+        return found
     }
 
     /// start から始まる丸数字（①〜㊿）。「まるいち」のほか「まる1」も読み取る
